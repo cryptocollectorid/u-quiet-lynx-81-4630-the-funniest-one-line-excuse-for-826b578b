@@ -36,13 +36,30 @@ DEFAULT_OUTPUT_PATH = "/output/entry.txt"
 
 
 def validate(line: str) -> None:
-    """Raise ValueError unless *line* is one line of 1-200 characters."""
+    """Raise ValueError unless *line* is one clean line of 1-200 chars.
+
+    Beyond the gate itself (non-empty, single line, length cap), this
+    rejects the quiet ways a one-liner can still be malformed: padding
+    whitespace that would change the character count a judge sees, tabs
+    or other control characters smuggled inside the line, doubled
+    spaces from a sloppy edit, and a missing sentence-ending mark --
+    an excuse should at least land as a complete sentence.
+    """
     if not line:
         raise ValueError("entry must not be empty")
     if "\n" in line or "\r" in line:
         raise ValueError("entry must be exactly one line")
     if len(line) > MAX_CHARS:
         raise ValueError(f"entry is {len(line)} chars, max is {MAX_CHARS}")
+    if line != line.strip():
+        raise ValueError("entry must not have leading/trailing whitespace")
+    if "  " in line:
+        raise ValueError("entry must not contain doubled spaces")
+    bad = [ch for ch in line if ord(ch) < 32 or ord(ch) == 127]
+    if bad:
+        raise ValueError(f"entry contains control characters: {bad!r}")
+    if line[-1] not in ".!?":
+        raise ValueError("entry should end with sentence punctuation")
 
 
 def main() -> None:
