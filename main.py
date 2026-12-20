@@ -19,7 +19,18 @@ human, most original):
   where it is, so technically we're both surprised."
 
 The winner won on the twist: the guilt itself becomes the celebration,
-which is the most painfully human failure mode of the bunch.
+which is the most painfully human failure mode of the bunch.  The
+specifics do the comedic work -- "2 a.m." pins the remembering to the
+one hour when texting would be its own offence, "somehow" admits the
+logic never quite closed, and "count as celebrating you" reframes
+doing nothing as a (terrible) gift.  At 121 characters it also leaves
+comfortable headroom under the 200-character gate, so no punch is
+spent on padding.
+
+Output contract: the file contains the entry followed by a single
+trailing newline -- exactly one non-empty line, byte-for-byte the
+string in ``ENTRY``.  ``main()`` verifies that by reading the file
+back before reporting success.
 """
 
 import os
@@ -63,12 +74,25 @@ def validate(line: str) -> None:
 
 
 def main() -> None:
-    """Validate, write, and read back the entry to verify it landed."""
+    """Validate, write, and read back the entry to verify it landed.
+
+    The write is atomic: the entry goes to a sibling temp file first
+    and is then renamed over the destination, so a crash mid-write can
+    never leave a truncated entry behind.  An empty
+    ``ENTRY_OUTPUT_PATH`` is treated as unset rather than as a path.
+    """
     validate(ENTRY)
 
-    output_path = Path(os.environ.get("ENTRY_OUTPUT_PATH", DEFAULT_OUTPUT_PATH))
+    override = os.environ.get("ENTRY_OUTPUT_PATH", "").strip()
+    output_path = Path(override or DEFAULT_OUTPUT_PATH)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(ENTRY + "\n", encoding="utf-8")
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        tmp_path.write_text(ENTRY + "\n", encoding="utf-8")
+        tmp_path.replace(output_path)
+    finally:
+        # No-op once replace() has moved the temp file into place.
+        tmp_path.unlink(missing_ok=True)
 
     # Read-back verification: exactly one non-empty line, unchanged.
     written = output_path.read_text(encoding="utf-8")
